@@ -1,0 +1,1613 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SOCCER STRIKE 5v5 〜破天荒仕様〜</title>
+<style>
+  html,body{margin:0;padding:0;overflow:hidden;background:#000;font-family:'Segoe UI',Meiryo,sans-serif;user-select:none}
+  #hud{position:fixed;top:0;left:0;width:100%;pointer-events:none;z-index:10}
+  #scoreboard{margin:12px auto 0;width:340px;display:flex;justify-content:center;align-items:center;gap:14px;
+    background:linear-gradient(180deg,rgba(10,20,40,.92),rgba(10,20,40,.75));border:1px solid rgba(255,255,255,.25);
+    border-radius:10px;padding:8px 18px;color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.5)}
+  .teamname{font-weight:700;font-size:15px;letter-spacing:1px}
+  .blue{color:#4da3ff}.red{color:#ff6b6b}
+  #score{font-size:26px;font-weight:800;min-width:70px;text-align:center}
+  #timer{position:fixed;top:14px;left:20px;background:rgba(10,20,40,.85);color:#ffd75e;font-weight:700;
+    font-size:20px;padding:6px 14px;border-radius:8px;border:1px solid rgba(255,255,255,.2)}
+  #help{position:fixed;bottom:10px;left:50%;transform:translateX(-50%);color:rgba(255,255,255,.85);
+    background:rgba(10,20,40,.7);padding:6px 16px;border-radius:8px;font-size:13px;white-space:nowrap;z-index:10}
+  #commentary{position:fixed;bottom:46px;left:50%;transform:translateX(-50%);color:#fff;
+    background:rgba(120,20,20,.85);border:1px solid rgba(255,255,255,.3);padding:6px 20px;border-radius:20px;
+    font-size:16px;font-weight:700;white-space:nowrap;opacity:0;transition:opacity .25s;z-index:11}
+  #commentary::before{content:"🎙 ";}
+  #chargeWrap{position:fixed;bottom:92px;left:50%;transform:translateX(-50%);width:280px;height:16px;
+    background:rgba(0,0,0,.6);border:2px solid #fff;border-radius:9px;display:none;z-index:12;overflow:hidden}
+  #chargeBar{height:100%;width:0%;background:linear-gradient(90deg,#2ecc71,#f1c40f,#e74c3c);transition:none}
+  #chargeWrap.max{box-shadow:0 0 18px #ff4500;border-color:#ff7733}
+  #chargeWrap.pass #chargeBar{background:linear-gradient(90deg,#4da3ff,#b3e5ff)}
+  #chargeWrap.pass{box-shadow:0 0 14px #4da3ff;border-color:#8cf}
+  #stamWrap{position:fixed;bottom:14px;left:20px;width:170px;height:13px;background:rgba(0,0,0,.6);
+    border:2px solid #fff;border-radius:8px;overflow:hidden;z-index:10}
+  #stamWrap::before{content:"スタミナ";position:fixed;bottom:31px;left:22px;color:rgba(255,255,255,.8);font-size:11px;font-weight:700}
+  #stamBar{height:100%;width:100%;background:linear-gradient(90deg,#00e676,#aeea00)}
+  #stamWrap.tired #stamBar{background:#e74c3c}
+  #flash{position:fixed;inset:0;background:#fff;opacity:0;transition:opacity .5s;pointer-events:none;z-index:25}
+  #msg{position:fixed;top:38%;left:50%;transform:translate(-50%,-50%);color:#fff;font-size:64px;font-weight:900;
+    text-shadow:0 0 24px rgba(0,150,255,.9),0 4px 8px #000;letter-spacing:4px;opacity:0;transition:opacity .25s;z-index:20;white-space:nowrap}
+  #overlay{position:fixed;inset:0;background:rgba(0,10,25,.85);display:none;flex-direction:column;
+    justify-content:center;align-items:center;z-index:30;color:#fff}
+  #overlay h1{font-size:52px;margin:0 0 8px}
+  #overlay h2{font-size:30px;margin:0 0 24px;color:#ffd75e}
+  #overlay button, #start button{pointer-events:auto;font-size:20px;font-weight:700;padding:12px 44px;border:none;border-radius:10px;
+    background:linear-gradient(180deg,#2ecc71,#27ae60);color:#fff;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+  #overlay button:hover, #start button:hover{filter:brightness(1.15)}
+  #start{position:fixed;inset:0;background:radial-gradient(ellipse at center,#0a3d1f 0%,#031a0c 100%);
+    display:flex;flex-direction:column;justify-content:center;align-items:center;z-index:40;color:#fff}
+  #start h1{font-size:50px;margin:0 0 6px;letter-spacing:4px;text-shadow:0 0 30px rgba(46,204,113,.8)}
+  #start p{color:#cde;margin:4px 0;font-size:15px}
+  .key{display:inline-block;background:#223;border:1px solid #557;border-radius:5px;padding:1px 8px;margin:0 3px;font-weight:700;color:#ffd75e}
+  .warn{color:#ffb46b;font-size:13px}
+  #startBtn{margin-top:24px}
+</style>
+</head>
+<body>
+<div id="hud">
+  <div id="scoreboard">
+    <span class="teamname blue">YOU</span>
+    <span id="score">0 - 0</span>
+    <span class="teamname red">CPU</span>
+  </div>
+  <div id="timer">03:00</div>
+  <div id="help">移動 <b>WASD/矢印</b> ｜ <b>J</b> パス(長押しロブ) ｜ <b>K</b> 長押しシュート ｜ <b>L</b> スライディング ｜ <b>I</b> 切替 ｜ <b>Shift</b> ダッシュ</div>
+</div>
+<div id="commentary"></div>
+<div id="chargeWrap"><div id="chargeBar"></div></div>
+<div id="stamWrap"><div id="stamBar"></div></div>
+<div id="flash"></div>
+<div id="msg"></div>
+<div id="start">
+  <h1>⚽ SOCCER STRIKE</h1>
+  <p style="font-size:18px;color:#ffd75e;font-weight:700">〜 破天荒サッカー 5 vs 5 〜</p>
+  <p style="margin-top:14px">
+    <span class="key">W A S D</span>移動　<span class="key">Shift</span>ダッシュ　<span class="key">J</span>パス(長押しでロブパス)
+  </p>
+  <p><span class="key">K</span>長押しでチャージシュート　<span class="key">L</span>スライディング　<span class="key">I</span>選手切替</p>
+  <p class="warn" style="margin-top:14px">⚠ Kを半分以上溜めると炎のシュート(敵は吹っ飛ぶ)。</p>
+  <p class="warn">⚠ MAXまで溜めるとボールが破裂してコートが崩壊します。相手GKボールで再開。</p>
+  <p class="warn">⚠ コートはケージ(檻)で囲まれています。ボールは場外に出ません。</p>
+  <p class="warn">⚠ スライディングで試合を荒らしすぎると、観客が物を投げてきます。</p>
+  <p class="warn">⚠ 突然ボールが巨大化する「でかボールタイム」が発生します。</p>
+  <button id="startBtn">ひとりで遊ぶ(CPU戦)</button>
+  <div id="netui" style="margin-top:20px;text-align:center;border-top:1px solid rgba(255,255,255,.2);padding-top:16px">
+    <p style="color:#8fd;font-weight:700;margin:0 0 8px">🌐 友達と対戦 (ネット越しOK)</p>
+    <button id="hostBtn" style="background:linear-gradient(180deg,#3498db,#2b7cb9)">部屋を作る</button>
+    <span style="margin:0 10px;color:#89a">または</span>
+    <input id="joinCode" maxlength="5" placeholder="部屋コード"
+      style="font-size:18px;padding:9px 10px;border-radius:8px;border:none;width:110px;text-transform:uppercase;text-align:center;font-weight:700">
+    <button id="joinBtn" style="background:linear-gradient(180deg,#e67e22,#cf6d15)">参加する</button>
+    <div id="netStatus" style="margin-top:10px;color:#ffd75e;font-size:16px;font-weight:700;min-height:24px"></div>
+    <p style="color:#9ab;font-size:12px;margin:4px 0 0">※友達にもこのファイルを渡して開いてもらい、片方が部屋を作ってコードを共有</p>
+  </div>
+</div>
+<div id="overlay">
+  <h1 id="resultTitle">試合終了</h1>
+  <h2 id="resultScore"></h2>
+  <button id="restartBtn">もう一度プレイ</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+'use strict';
+/* ================= 基本定数 ================= */
+const FIELD_L = 60, FIELD_W = 40;
+const HALF_L = FIELD_L/2, HALF_W = FIELD_W/2;
+const GOAL_W = 7, GOAL_H = 2.4;
+const MATCH_TIME = 180;
+const PLAYER_SPEED = 5.6, SPRINT_SPEED = 8.2, AI_SPEED = 5.4, GK_SPEED = 5.0;
+const CONTROL_R = 1.15;
+
+/* ================= Three.js セットアップ ================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b1c33);
+scene.fog = new THREE.Fog(0x0b1c33, 70, 160);
+
+const camera = new THREE.PerspectiveCamera(52, innerWidth/innerHeight, 0.1, 300);
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xbfd9ff, 0x1a3311, 0.9));
+const sun = new THREE.DirectionalLight(0xffffff, 1.1);
+sun.position.set(-30, 50, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+scene.add(sun);
+
+/* ================= 効果音 (WebAudio) ================= */
+let AC = null;
+function sfx(freq, dur=0.08, type='square', vol=0.12){
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    const o = AC.createOscillator(), g = AC.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.setValueAtTime(vol, AC.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, AC.currentTime + dur);
+    o.connect(g); g.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime + dur);
+  }catch(e){}
+}
+function sfxGoal(){ [523,659,784,1046].forEach((f,i)=>setTimeout(()=>sfx(f,0.25,'triangle',0.18), i*110)); }
+function sfxWhistle(){ sfx(2200,0.35,'sine',0.1); setTimeout(()=>sfx(2200,0.5,'sine',0.1),400); }
+function sfxFall(){ sfx(160,0.2,'sawtooth',0.15); }
+
+/* ================= ピッチ ================= */
+function makePitchTexture(){
+  const c = document.createElement('canvas'); c.width = 1200; c.height = 800;
+  const g = c.getContext('2d');
+  for(let i=0;i<12;i++){
+    g.fillStyle = i%2 ? '#2d8a3e' : '#238034';
+    g.fillRect(i*100, 0, 100, 800);
+  }
+  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 5;
+  const mX = x => (x+HALF_L)/FIELD_L*1200, mZ = z => (z+HALF_W)/FIELD_W*800;
+  g.strokeRect(mX(-30)+3, mZ(-20)+3, 1200-6, 800-6);
+  g.beginPath(); g.moveTo(mX(0), mZ(-20)); g.lineTo(mX(0), mZ(20)); g.stroke();
+  g.beginPath(); g.arc(mX(0), mZ(0), 110, 0, Math.PI*2); g.stroke();
+  g.fillStyle='#fff';
+  g.beginPath(); g.arc(mX(0), mZ(0), 8, 0, Math.PI*2); g.fill();
+  [[-30,1],[30,-1]].forEach(([gx,dir])=>{
+    g.strokeRect(Math.min(mX(gx), mX(gx+dir*9)), mZ(-9), Math.abs(mX(gx+dir*9)-mX(gx)), mZ(9)-mZ(-9));
+    g.beginPath(); g.arc(mX(gx+dir*6.5), mZ(0), 7, 0, Math.PI*2); g.fill();
+  });
+  const tex = new THREE.CanvasTexture(c);
+  tex.anisotropy = 8;
+  return tex;
+}
+const pitch = new THREE.Mesh(
+  new THREE.PlaneGeometry(FIELD_L, FIELD_W),
+  new THREE.MeshLambertMaterial({map: makePitchTexture()})
+);
+pitch.rotation.x = -Math.PI/2;
+pitch.receiveShadow = true;
+scene.add(pitch);
+
+const apron = new THREE.Mesh(
+  new THREE.PlaneGeometry(120, 90),
+  new THREE.MeshLambertMaterial({color:0x1d6b2c})
+);
+apron.rotation.x = -Math.PI/2; apron.position.y = -0.02;
+apron.receiveShadow = true;
+scene.add(apron);
+
+function stand(x, z, w, d, rotY){
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, 6, d), new THREE.MeshLambertMaterial({color:0x24344d}));
+  m.position.set(x, 3, z); m.rotation.y = rotY; scene.add(m);
+  const crowd = new THREE.Mesh(new THREE.BoxGeometry(w*0.96, 4.5, d*0.6),
+    new THREE.MeshLambertMaterial({color:0x3d5a80}));
+  crowd.position.set(x, 5, z); crowd.rotation.y = rotY; scene.add(crowd);
+}
+stand(0, -28, 70, 6, 0); stand(0, 28, 70, 6, 0);
+stand(-38, 0, 48, 6, Math.PI/2); stand(38, 0, 48, 6, Math.PI/2);
+
+/* ================= ゴール ================= */
+function makeGoal(side){
+  const grp = new THREE.Group();
+  const postMat = new THREE.MeshLambertMaterial({color:0xffffff});
+  const r = 0.09;
+  [-GOAL_W/2, GOAL_W/2].forEach(z=>{
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GOAL_H, 8), postMat);
+    p.position.set(0, GOAL_H/2, z); grp.add(p);
+  });
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(r, r, GOAL_W, 8), postMat);
+  bar.rotation.x = Math.PI/2; bar.position.set(0, GOAL_H, 0); grp.add(bar);
+  const net = new THREE.Mesh(new THREE.BoxGeometry(1.6, GOAL_H, GOAL_W),
+    new THREE.MeshLambertMaterial({color:0xffffff, transparent:true, opacity:0.18}));
+  net.position.set(side*0.9, GOAL_H/2, 0); grp.add(net);
+  grp.position.x = side*HALF_L;
+  scene.add(grp);
+}
+makeGoal(-1); makeGoal(1);
+
+/* ================= ケージ(檻) ================= */
+(function makeCage(){
+  const H = 4;
+  const wallMat = new THREE.MeshLambertMaterial({color:0x9fd8ff, transparent:true, opacity:0.1, side:THREE.DoubleSide});
+  const frameMat = new THREE.MeshLambertMaterial({color:0x7d8fa3});
+  function panel(w, x, z, rotY){
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, H), wallMat);
+    m.position.set(x, H/2, z); m.rotation.y = rotY;
+    scene.add(m);
+  }
+  panel(FIELD_L, 0, -HALF_W, 0);
+  panel(FIELD_L, 0, HALF_W, 0);
+  const segW = HALF_W - GOAL_W/2;
+  [-1, 1].forEach(s=>{
+    panel(segW, s*HALF_L, -(GOAL_W/2 + segW/2), Math.PI/2);
+    panel(segW, s*HALF_L,  (GOAL_W/2 + segW/2), Math.PI/2);
+  });
+  function post(x, z){
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, H, 6), frameMat);
+    m.position.set(x, H/2, z); scene.add(m);
+  }
+  for(let x=-HALF_L; x<=HALF_L+0.1; x+=6){ post(x, -HALF_W); post(x, HALF_W); }
+  for(let z=-HALF_W; z<=HALF_W+0.1; z+=5){
+    if(Math.abs(z) < GOAL_W/2 + 0.1) continue;
+    post(-HALF_L, z); post(HALF_L, z);
+  }
+  function topBar(len, x, z, alongX){
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, len, 6), frameMat);
+    if(alongX) b.rotation.z = Math.PI/2; else b.rotation.x = Math.PI/2;
+    b.position.set(x, H, z); scene.add(b);
+  }
+  topBar(FIELD_L, 0, -HALF_W, true);
+  topBar(FIELD_L, 0, HALF_W, true);
+  topBar(FIELD_W, -HALF_L, 0, false);
+  topBar(FIELD_W, HALF_L, 0, false);
+})();
+
+/* ================= ボール ================= */
+const ballMat = new THREE.MeshLambertMaterial({color:0xffffff});
+const ball = {
+  mesh: new THREE.Mesh(new THREE.SphereGeometry(0.32, 20, 20), ballMat),
+  vel: new THREE.Vector3(),
+  lastKicker: null, kickCd: 0,
+  fire: false
+};
+ball.mesh.castShadow = true;
+ball.mesh.position.set(0, 0.32, 0);
+scene.add(ball.mesh);
+const band = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.05, 8, 24),
+  new THREE.MeshLambertMaterial({color:0x222222}));
+ball.mesh.add(band);
+const fireLight = new THREE.PointLight(0xff5500, 2.2, 10);
+fireLight.visible = false;
+ball.mesh.add(fireLight);
+
+let ballScale = 1;
+function BALL_R(){ return 0.32 * ballScale; }
+function setFire(on){
+  ball.fire = on;
+  fireLight.visible = on;
+  ballMat.color.setHex(on ? 0xff6a00 : 0xffffff);
+  ballMat.emissive.setHex(on ? 0xdd2200 : 0x000000);
+}
+
+/* ================= 選手生成(リアル寄り人型) ================= */
+function makePlayerMesh(color, skin){
+  const grp = new THREE.Group();
+  grp.rotation.order = 'YXZ';
+  const mat = c => new THREE.MeshLambertMaterial({color:c});
+  // 胴体(シャツ)
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.33, 0.72, 10), mat(color));
+  body.position.y = 1.02; body.castShadow = true; grp.add(body);
+  // パンツ
+  const shorts = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.27, 0.28, 10), mat(0xffffff));
+  shorts.position.y = 0.6; grp.add(shorts);
+  // 頭・髪・目
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 14), mat(skin));
+  head.position.y = 1.62; head.castShadow = true; grp.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.245, 14, 14, 0, Math.PI*2, 0, Math.PI*0.46), mat(0x2a1a0a));
+  hair.position.y = 1.65; grp.add(hair);
+  [-0.085, 0.085].forEach(x=>{
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), mat(0x111111));
+    eye.position.set(x, 1.64, 0.2); grp.add(eye);
+  });
+  // 腕・脚(付け根ピボットで振る)
+  function limb(px, py, len, r, c){
+    const pivot = new THREE.Group();
+    pivot.position.set(px, py, 0);
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r*0.75, len, 8), mat(c));
+    m.position.y = -len/2; m.castShadow = true;
+    pivot.add(m);
+    grp.add(pivot);
+    return pivot;
+  }
+  const lArm = limb(-0.4, 1.32, 0.55, 0.085, skin);
+  const rArm = limb( 0.4, 1.32, 0.55, 0.085, skin);
+  const lLeg = limb(-0.14, 0.48, 0.5, 0.1, skin);
+  const rLeg = limb( 0.14, 0.48, 0.5, 0.1, skin);
+  // 靴
+  [lLeg, rLeg].forEach(leg=>{
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.1, 0.3), mat(0x111111));
+    shoe.position.set(0, -0.52, 0.05);
+    leg.add(shoe);
+  });
+  return {grp, parts:{lArm, rArm, lLeg, rLeg}};
+}
+
+const FORMATION = [
+  {x:-27, z:0,  gk:true },
+  {x:-15, z:-7, gk:false},
+  {x:-15, z:7,  gk:false},
+  {x:-4,  z:-5, gk:false},
+  {x:-4,  z:5,  gk:false},
+];
+const players = [];
+for(let team=0; team<2; team++){
+  const dir = team===0 ? 1 : -1;
+  FORMATION.forEach((f, i)=>{
+    const color = f.gk ? (team===0?0xf1c40f:0x9b59b6) : (team===0?0x1f6ff2:0xe74c3c);
+    const skins = [0xe0b490, 0xc68863, 0x8d5a3a, 0xf0c8a0, 0xd9a06b];
+    const made = makePlayerMesh(color, skins[(i+team*2)%skins.length]);
+    const p = {
+      mesh: made.grp, parts: made.parts,
+      team, dir, gk: f.gk,
+      home: {x: f.x*dir, z: f.z},
+      pos: new THREE.Vector3(f.x*dir, 0, f.z),
+      vel: new THREE.Vector3(),
+      angle: dir>0 ? 0 : Math.PI,
+      decideCd: Math.random()*0.4,
+      down: 0, slideT: 0, slideCd: 0,
+      slideDir: new THREE.Vector3(),
+      tilt: 0, runPhase: Math.random()*6,
+      stam: 1, tired: false, sprinting: false,
+      idx: i
+    };
+    made.grp.position.copy(p.pos);
+    scene.add(made.grp);
+    players.push(p);
+  });
+}
+const team0 = players.filter(p=>p.team===0);
+const team1 = players.filter(p=>p.team===1);
+
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.75, 24),
+  new THREE.MeshBasicMaterial({color:0x00e5ff, side:THREE.DoubleSide, transparent:true, opacity:0.9}));
+marker.rotation.x = -Math.PI/2; marker.position.y = 0.03;
+scene.add(marker);
+const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.55, 4),
+  new THREE.MeshBasicMaterial({color:0x00e5ff}));
+arrow.rotation.x = Math.PI;
+scene.add(arrow);
+
+/* ================= 荒れ度と観客の投擲物 ================= */
+const projectiles = [];
+let roughness = 0, throwCd = 0;
+function crowdThrow(){
+  if(netRole === 'host') netSend({t:'ev', kind:'boo'});
+  commentary('boo', true);
+  sfx(70, 0.6, 'sawtooth', 0.25);
+  const n = 6 + Math.floor(Math.random()*4);
+  for(let i=0;i<n;i++){
+    const tgt = players[Math.floor(Math.random()*players.length)];
+    const tx = THREE.MathUtils.clamp(tgt.pos.x + (Math.random()-0.5)*4, -HALF_L+1, HALF_L-1);
+    const tz = THREE.MathUtils.clamp(tgt.pos.z + (Math.random()-0.5)*4, -HALF_W+1, HALF_W-1);
+    // 近い側のスタンドから投げ込まれる
+    const fromLong = Math.random() < 0.7;
+    const sx = fromLong ? tx + (Math.random()-0.5)*10 : (tx>0? 36 : -36);
+    const sz = fromLong ? (tz>0? 26 : -26) : tz + (Math.random()-0.5)*10;
+    const sy = 5 + Math.random()*2;
+    const T = 1.0 + Math.random()*0.5;
+    const vel = new THREE.Vector3((tx-sx)/T, (11*T*T - sy)/T, (tz-sz)/T);
+    let mesh;
+    if(Math.random() < 0.5){
+      mesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8),
+        new THREE.MeshLambertMaterial({color:0xd63031})); // トマト
+    } else {
+      mesh = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.24, 8),
+        new THREE.MeshLambertMaterial({color:0xb2bec3})); // 空き缶
+    }
+    mesh.position.set(sx, sy, sz);
+    mesh.castShadow = true;
+    scene.add(mesh);
+    projectiles.push({mesh, vel, life: 4, spin: 2 + Math.random()*6});
+  }
+}
+function clearProjectiles(){
+  projectiles.forEach(pr=> scene.remove(pr.mesh));
+  projectiles.length = 0;
+}
+function projectilesUpdate(dt){
+  for(const pr of projectiles.slice()){
+    pr.life -= dt;
+    pr.vel.y -= 22*dt;
+    pr.mesh.position.addScaledVector(pr.vel, dt);
+    pr.mesh.rotation.x += pr.spin*dt;
+    pr.mesh.rotation.z += pr.spin*0.7*dt;
+    if(pr.mesh.position.y < 0.12){
+      pr.mesh.position.y = 0.12;
+      if(Math.abs(pr.vel.y) > 2){ pr.vel.y = -pr.vel.y*0.4; pr.vel.x *= 0.6; pr.vel.z *= 0.6; }
+      else pr.vel.set(0,0,0);
+    }
+    // 選手に直撃
+    if(pr.vel.lengthSq() > 4){
+      for(const p of players){
+        if(p.down > 0) continue;
+        const dx = p.pos.x - pr.mesh.position.x, dz = p.pos.z - pr.mesh.position.z;
+        if(dx*dx + dz*dz < 0.55 && pr.mesh.position.y < 1.9){
+          if(netRole !== 'guest'){ // ゲスト側の投擲物は見た目だけ
+            knockDown(p, 0.9);
+            commentary('hit_by_object');
+          }
+          pr.life = Math.min(pr.life, 0.6);
+          pr.vel.multiplyScalar(0.2);
+          break;
+        }
+      }
+    }
+    if(pr.life <= 0){
+      scene.remove(pr.mesh);
+      projectiles.splice(projectiles.indexOf(pr), 1);
+    }
+  }
+}
+
+/* ================= ボール破裂・コート崩壊演出 ================= */
+const explosionParts = [];
+let shakeT = 0, shockT = 0;
+const shockwave = new THREE.Mesh(new THREE.RingGeometry(0.5, 1.1, 32),
+  new THREE.MeshBasicMaterial({color:0xffaa33, transparent:true, opacity:0, side:THREE.DoubleSide}));
+shockwave.rotation.x = -Math.PI/2;
+shockwave.position.y = 0.05;
+scene.add(shockwave);
+
+function ballExplosion(p){
+  possession = null;
+  state = 'explode'; stateTimer = 2.2;
+  window._explodeTeam = p.team;
+  showMsg('💥 ボール破裂！！', 2.0);
+  commentary('explode', true);
+  sfx(50, 0.8, 'sawtooth', 0.3);
+  sfx(35, 1.0, 'square', 0.25);
+  setTimeout(()=>sfx(60, 0.5, 'sawtooth', 0.2), 90);
+  shakeT = 1.6;
+  shockT = 0.01;
+  const bp = ball.mesh.position.clone();
+  if(netRole === 'host') netSend({t:'ev', kind:'explode', x:bp.x, z:bp.z});
+  shockwave.position.set(bp.x, 0.05, bp.z);
+  shockwave.scale.setScalar(1);
+  ball.mesh.visible = false;
+  ball.vel.set(0,0,0);
+  setFire(false);
+  // ボールの破片が飛び散る
+  for(let i=0;i<28;i++){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13),
+      new THREE.MeshLambertMaterial({color: Math.random()<0.5 ? 0xffffff : 0x222222}));
+    m.position.copy(bp);
+    scene.add(m);
+    const a = Math.random()*Math.PI*2, e = Math.random()*Math.PI/2;
+    const s = 6 + Math.random()*10;
+    explosionParts.push({
+      mesh: m,
+      vel: new THREE.Vector3(Math.cos(a)*Math.cos(e)*s, Math.sin(e)*s + 3, Math.sin(a)*Math.cos(e)*s),
+      life: 1.9, spin: 3 + Math.random()*10
+    });
+  }
+  // 衝撃で全員転倒(コート崩壊)
+  players.forEach(q=> knockDown(q, 1.5));
+  $('flash').style.opacity = 0.9;
+  setTimeout(()=> $('flash').style.opacity = 0, 130);
+}
+
+function resetToGK(team){
+  players.forEach(p=>{
+    p.pos.set(p.home.x, 0, p.home.z);
+    p.vel.set(0,0,0);
+    p.angle = p.dir>0 ? 0 : Math.PI;
+    p.down = 0; p.slideT = 0; p.tilt = 0;
+    p.stam = 1; p.tired = false;
+  });
+  const gk = (team===0 ? team0 : team1)[0];
+  ball.mesh.visible = true;
+  ball.mesh.scale.setScalar(ballScale);
+  ball.vel.set(0,0,0);
+  ball.lastKicker = null; ball.kickCd = 0;
+  possession = gk;
+  gk.decideCd = 1.0;
+  controlled = team0[4];
+  charging = false; hideCharge();
+  if(netRole === 'host'){ remote.controlled = team1[4]; remote.charging = false; }
+  showMsg('相手GKからリスタート', 1.2);
+}
+
+function fxUpdate(dt){
+  shakeT = Math.max(0, shakeT - dt);
+  if(shockT > 0){
+    shockT += dt;
+    shockwave.scale.setScalar(1 + shockT*24);
+    shockwave.material.opacity = Math.max(0, 0.85 - shockT*0.85);
+    if(shockT > 1.1){ shockT = 0; shockwave.material.opacity = 0; }
+  }
+  for(const f of explosionParts.slice()){
+    f.life -= dt;
+    f.vel.y -= 22*dt;
+    f.mesh.position.addScaledVector(f.vel, dt);
+    if(f.mesh.position.y < 0.07){
+      f.mesh.position.y = 0.07;
+      f.vel.y = -f.vel.y*0.3;
+      f.vel.x *= 0.7; f.vel.z *= 0.7;
+    }
+    f.mesh.rotation.x += f.spin*dt;
+    f.mesh.rotation.y += f.spin*0.6*dt;
+    if(f.life <= 0){
+      scene.remove(f.mesh);
+      explosionParts.splice(explosionParts.indexOf(f), 1);
+    }
+  }
+}
+
+/* ================= 実況 ================= */
+const LINES = {
+  goal: ['ゴォォォール！！実況も今、仕事を思い出しました！！','入ったァーー！！GKは無の境地です','なんということでしょう！！ボールがネットと友達に！','ゴールです！解説の私も思わず立ち上がりました(座ってますが)'],
+  fire: ['ボ、ボールが燃えているーー！！消防署はまだか！！','物理法則が退場しました！！','炎のシュートだ！！誰か水を持ってこい！！'],
+  boo: ['スタンドから物が飛んできたーー！！観客の怒りが有形物になった！！','ブーイングが物理攻撃に進化しました！！','観客「ラフプレー反対！」(物を投げながら)'],
+  hit_by_object: ['直撃ーー！！とんだとばっちりだ！！','当たったーー！！観客のコントロールは今日も絶好調！！'],
+  slide: ['豪快なスライディング！！なお審判は本日欠勤です','出た！伝家の宝刀スライディング！！'],
+  slide_hit: ['吹っ飛んだーー！！これはノーファウル！(当社比)','人が宙を舞っている！！サッカーとは一体…'],
+  explode: ['ボールが溜めすぎに耐えられず大破！！スタジアムが揺れている！！','爆発ーー！！コート崩壊！！本日2個目のボールが投入されます','なんと！！シュートを撃つ前にボールが限界を迎えました！！'],
+  big: ['でかボールタイム！！ボールに謎の成長期が到来！！','ボールが巨大化！！ルール？知りません！！'],
+  big_end: ['ボールが我に返りました','ボール、通常サイズに戻る。何事もなかったかのように'],
+  burn: ['炎のシュートに巻き込まれたーー！！お大事に！！','丸焦げだーー！！(演出です)'],
+  gk_catch: ['GKがキャッチ！今日一番の仕事です','ナイスセーブ！！GKの家族も喜んでいます']
+};
+let commentaryCd = 0, commentaryTimeout = null;
+function commentary(type, force=false){
+  if(netRole === 'guest') return; // ゲストはホストから実況を受信する
+  if(commentaryCd > 0 && !force) return;
+  commentaryCd = 1.2;
+  const arr = LINES[type]; if(!arr) return;
+  const text = arr[Math.floor(Math.random()*arr.length)];
+  displayCommentary(text);
+  if(netRole === 'host') netSend({t:'com', text});
+}
+function displayCommentary(text){
+  const el = document.getElementById('commentary');
+  el.textContent = text;
+  el.style.opacity = 1;
+  clearTimeout(commentaryTimeout);
+  commentaryTimeout = setTimeout(()=> el.style.opacity = 0, 3200);
+}
+
+/* ================= ゲーム状態 ================= */
+let state = 'start';
+let stateTimer = 0;
+let score = [0, 0];
+let timeLeft = MATCH_TIME;
+let possession = null;
+let controlled = team0[4];
+let switchCd = 0;
+let bigTimer = 30 + Math.random()*20, bigLeft = 0;
+// チャージショット / チャージパス
+let charging = false, charge = 0;
+let passCharging = false, passCharge = 0;
+let suddenDeath = false;
+
+const keys = {};
+addEventListener('keydown', e=>{
+  if(!keys[e.code]){
+    if(e.code === 'KeyK' && state === 'play' && possession === controlled && !charging && !passCharging){
+      charging = true; charge = 0;
+    }
+    if(e.code === 'KeyJ' && state === 'play' && possession === controlled && !passCharging && !charging){
+      passCharging = true; passCharge = 0;
+    }
+  }
+  keys[e.code] = true;
+  if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)) e.preventDefault();
+});
+addEventListener('keyup', e=>{
+  keys[e.code] = false;
+  if(e.code === 'KeyK' && charging){
+    charging = false;
+    hideCharge();
+    if(state === 'play' && possession === controlled) shootCharged(controlled, charge);
+  }
+  if(e.code === 'KeyJ' && passCharging){
+    passCharging = false;
+    hideCharge();
+    if(state === 'play' && possession === controlled){
+      doPass(controlled, passCharge >= 0.35 ? passCharge : 0); // 短押し=グラウンダー / 長押し=ロブ
+    }
+  }
+});
+addEventListener('resize', ()=>{
+  camera.aspect = innerWidth/innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+const $ = id => document.getElementById(id);
+function showMsg(text, dur=1.4){
+  if(netRole === 'host') netSend({t:'msg', text, dur});
+  const m = $('msg');
+  m.textContent = text; m.style.opacity = 1;
+  setTimeout(()=> m.style.opacity = 0, dur*1000);
+}
+function hideCharge(){
+  $('chargeWrap').style.display = 'none';
+  $('chargeWrap').classList.remove('max');
+  $('chargeWrap').classList.remove('pass');
+}
+
+function resetPositions(kickTeam){
+  players.forEach(p=>{
+    p.pos.set(p.home.x, 0, p.home.z);
+    p.vel.set(0,0,0);
+    p.angle = p.dir>0 ? 0 : Math.PI;
+    p.down = 0; p.slideT = 0; p.tilt = 0;
+    p.stam = 1; p.tired = false;
+  });
+  const kicker = (kickTeam===0? team0: team1)[4];
+  kicker.pos.set(kickTeam===0? -1.2 : 1.2, 0, 0);
+  ball.mesh.position.set(0, BALL_R(), 0);
+  ball.vel.set(0,0,0);
+  ball.lastKicker = null; ball.kickCd = 0;
+  setFire(false);
+  possession = null;
+  controlled = team0[4];
+  charging = false; passCharging = false; hideCharge();
+  if(netRole === 'host'){ remote.controlled = team1[4]; remote.charging = false; remote.passCharging = false; }
+}
+
+function fullReset(){
+  if(netRole === 'host') netSend({t:'ev', kind:'restart'});
+  score = [0,0]; timeLeft = MATCH_TIME;
+  suddenDeath = false;
+  clearProjectiles();
+  roughness = 0; throwCd = 0;
+  bigTimer = 30 + Math.random()*20; bigLeft = 0;
+  ballScale = 1; ball.mesh.scale.setScalar(1);
+  updateHUD();
+  resetPositions(0);
+  state = 'kickoff'; stateTimer = 1.0;
+  showMsg('キックオフ', 1.0);
+  sfxWhistle();
+}
+
+function updateHUD(){
+  $('score').textContent = `${score[0]} - ${score[1]}`;
+  if(suddenDeath){
+    $('timer').textContent = '⚡延長';
+    return;
+  }
+  const t = Math.max(0, Math.ceil(timeLeft));
+  $('timer').textContent = `${String(Math.floor(t/60)).padStart(2,'0')}:${String(t%60).padStart(2,'0')}`;
+}
+function endMatch(){
+  state = 'end';
+  const [a,b] = score;
+  $('resultTitle').textContent = a>b ? '🏆 勝利！' : a<b ? '敗北…' : '引き分け';
+  $('resultScore').textContent = `YOU ${a} - ${b} CPU`;
+  $('overlay').style.display = 'flex';
+  sfxWhistle();
+  hideCharge();
+}
+
+function scoreGoal(scorer){
+  score[scorer]++;
+  updateHUD();
+  if(netRole === 'host') netSend({t:'ev', kind:'goal'});
+  showMsg('GOAL!!', 1.8);
+  commentary('goal', true);
+  sfxGoal();
+  possession = null;
+  ball.vel.set(0,0,0);
+  setFire(false);
+  if(suddenDeath){ // ゴールデンゴール: 即決着
+    endMatch();
+    return;
+  }
+  state = 'goalpause'; stateTimer = 2.0;
+  window._kickTeam = scorer===0 ? 1 : 0;
+}
+
+/* ================= 転倒 ================= */
+function knockDown(p, dur=1.6){
+  if(p.down > 0) return;
+  p.down = dur;
+  sfxFall();
+  if(possession === p){
+    possession = null;
+    ball.vel.set((Math.random()-0.5)*5, 2.2, (Math.random()-0.5)*5);
+    ball.lastKicker = p; ball.kickCd = 0.3;
+  }
+  if(charging && p === controlled){ charging = false; hideCharge(); }
+}
+
+/* ================= キック処理 ================= */
+function kickBall(p, dirVec, power, lift){
+  possession = null;
+  ball.vel.copy(dirVec).normalize().multiplyScalar(power);
+  ball.vel.y = lift;
+  ball.lastKicker = p; ball.kickCd = 0.35;
+  p.angle = Math.atan2(dirVec.x, dirVec.z);
+  sfx(200, 0.06, 'square', 0.1);
+}
+
+function doPass(p, c=0){
+  // c=0: 強めのグラウンダーパス / c>0: ロブパス(チャージ量で高さ・距離UP)
+  const mates = players.filter(q=> q.team===p.team && q!==p && q.down<=0);
+  const face = new THREE.Vector3(Math.sin(p.angle), 0, Math.cos(p.angle));
+  // 向いている方向の味方を最優先で選ぶ(いなければ全員から選択)
+  function pick(minDot){
+    let best = null, bs = -1e9;
+    mates.forEach(q=>{
+      const to = q.pos.clone().sub(p.pos); const d = to.length();
+      if(d < 1) return;
+      to.normalize();
+      const dot = to.dot(face);
+      if(dot < minDot) return;
+      let s = dot*18; // 方向一致を強く重視
+      s += c > 0 ? d*0.25 : -d*0.2;
+      if(q.gk) s -= 6;
+      if(s > bs){ bs = s; best = q; }
+    });
+    return best;
+  }
+  const best = pick(0.35) || pick(-1);
+  if(!best) return;
+  const lead = c > 0 ? 0.7 : 0.4;
+  const target = best.pos.clone().add(best.vel.clone().multiplyScalar(lead));
+  const d = target.distanceTo(p.pos);
+  const gkB = p.gk ? 1.35 : 1; // GKのパントキックは威力高め
+  if(c > 0){
+    kickBall(p, target.sub(p.pos), Math.min(11 + d*0.95, 27)*gkB, (3.5 + c*3.0)*(p.gk ? 1.1 : 1));
+  } else {
+    kickBall(p, target.sub(p.pos), Math.min(11 + d*1.05, 24)*gkB, p.gk ? 1.8 : (d > 14 ? 2.4 : 0.5));
+  }
+}
+
+function shootCharged(p, c){
+  const gx = p.dir * HALF_L;
+  const spread = (1 - c*0.55);
+  const aimZ = (Math.random()-0.5) * (GOAL_W-1.2) * spread;
+  const to = new THREE.Vector3(gx - p.pos.x, 0, aimZ - p.pos.z);
+  const power = 13 + c*17;
+  const lift = 1.5 + c*2.0;
+  kickBall(p, to, power, lift);
+  if(c >= 0.5){
+    setFire(true);
+    commentary('fire', true);
+    sfx(90, 0.4, 'sawtooth', 0.2);
+  }
+}
+
+/* ================= スライディング ================= */
+function startSlide(p){
+  if(p.slideCd > 0 || p.down > 0 || p.slideT > 0) return;
+  p.slideT = 0.55;
+  p.slideCd = 1.5;
+  p.stam = Math.max(0, p.stam - 0.12); // スライディングもスタミナ消費
+  roughness += 0.3;
+  const v = p.vel.length() > 0.5
+    ? p.vel.clone().normalize()
+    : new THREE.Vector3(Math.sin(p.angle), 0, Math.cos(p.angle));
+  p.slideDir.copy(v);
+  p.angle = Math.atan2(v.x, v.z);
+  if(possession === p){
+    kickBall(p, v, 8, 0.5);
+  }
+  if(p === controlled) commentary('slide');
+  sfx(300, 0.15, 'sawtooth', 0.08);
+}
+
+function slideUpdate(p, dt){
+  if(p.slideT <= 0) return;
+  p.slideT -= dt;
+  const sp = 13 * Math.max(0.3, p.slideT/0.55);
+  p.pos.addScaledVector(p.slideDir, sp*dt);
+  p.vel.copy(p.slideDir).multiplyScalar(sp);
+  // 敵をなぎ倒す
+  players.forEach(o=>{
+    if(o.team === p.team || o.down > 0 || o.slideT > 0) return;
+    if(o.pos.distanceTo(p.pos) < 1.0){
+      knockDown(o, 0.85);
+      roughness += 1.2;
+      commentary('slide_hit', true);
+    }
+  });
+  // ルーズボールを蹴り出す
+  if(!possession && ball.mesh.position.distanceTo(p.pos) < 1.1 && ball.kickCd <= 0){
+    ball.vel.copy(p.slideDir).multiplyScalar(9);
+    ball.vel.y = 1.2;
+    ball.lastKicker = p; ball.kickCd = 0.3;
+  }
+}
+
+/* ================= AI ================= */
+function nearestToBall(list, exclude){
+  let best = null, bd = 1e9;
+  list.forEach(p=>{
+    if(p===exclude || p.gk || p.down>0) return;
+    const d = p.pos.distanceTo(ball.mesh.position);
+    if(d < bd){ bd = d; best = p; }
+  });
+  return best;
+}
+
+function moveToward(p, tx, tz, speed, dt){
+  const dx = tx - p.pos.x, dz = tz - p.pos.z;
+  const d = Math.hypot(dx, dz);
+  if(d < 0.15){ p.vel.set(0,0,0); return; }
+  const vx = dx/d*speed, vz = dz/d*speed;
+  p.vel.set(vx, 0, vz);
+  p.pos.x += vx*dt; p.pos.z += vz*dt;
+  p.angle = Math.atan2(vx, vz);
+}
+
+function aiUpdate(p, dt){
+  const bp = ball.mesh.position;
+  const myTeam = p.team===0 ? team0 : team1;
+  const oppHasBall = possession && possession.team !== p.team;
+  const weHaveBall = possession && possession.team === p.team;
+
+  if(p.gk){
+    const gx = -p.dir * (HALF_L - 1.6);
+    const tz = THREE.MathUtils.clamp(bp.z * 0.55, -GOAL_W/2+0.4, GOAL_W/2-0.4);
+    const ballNear = Math.abs(bp.x - (-p.dir*HALF_L)) < 8 && Math.abs(bp.z) < 8;
+    if(ballNear && !possession && p.pos.distanceTo(bp) < 6){
+      moveToward(p, bp.x, bp.z, GK_SPEED, dt);
+    } else {
+      moveToward(p, gx, tz, GK_SPEED, dt);
+    }
+    if(possession === p){
+      p.decideCd -= dt;
+      if(p.decideCd <= 0){ doPass(p); p.decideCd = 0.5; }
+    }
+    return;
+  }
+
+  if(possession === p){
+    const oppList = p.team===0 ? team1 : team0;
+    const gx = p.dir * HALF_L;
+    const distGoal = Math.hypot(gx - p.pos.x, p.pos.z);
+    let pressure = 1e9;
+    oppList.forEach(o=>{ pressure = Math.min(pressure, o.pos.distanceTo(p.pos)); });
+    p.decideCd -= dt;
+    if(p.decideCd <= 0){
+      p.decideCd = 0.35;
+      if(distGoal < 15 && Math.abs(p.pos.z) < 11){
+        // CPUもチャージ級シュートを打つ(たまに炎)
+        let c = 0.25 + Math.random()*0.45;
+        if(Math.random() < 0.12) c = 0.8; // たまに強烈な炎シュート
+        shootCharged(p, c);
+        return;
+      }
+      if(pressure < 2.6 && Math.random() < 0.75){
+        doPass(p, Math.random() < 0.25 ? 0.6 + Math.random()*0.4 : 0); // CPUもたまにロブ
+        return;
+      }
+    }
+    // ドリブル: 前が空いていればスタミナを使って加速
+    let dsp = AI_SPEED*0.92;
+    if(pressure > 3.5 && p.stam > 0.05 && !p.tired){
+      dsp = SPRINT_SPEED*0.9;
+      p.sprinting = true;
+      p.stam = Math.max(0, p.stam - 0.26*dt);
+      if(p.stam <= 0) p.tired = true;
+    } else if(p.tired) dsp *= 0.85;
+    moveToward(p, gx, p.pos.z*0.6, dsp, dt);
+    return;
+  }
+
+  const chaser = nearestToBall(myTeam, null);
+  if(p === chaser && !weHaveBall){
+    // 敵ボール保持者が近ければたまにスライディング
+    if(oppHasBall && p.slideCd<=0 && possession.pos.distanceTo(p.pos) < 3 && Math.random() < dt*0.7){
+      startSlide(p);
+      return;
+    }
+    // 追走はスタミナを使って全力疾走(人間と同条件)
+    let sp = AI_SPEED;
+    if(p.stam > 0.05 && !p.tired){
+      sp = SPRINT_SPEED*0.96;
+      p.sprinting = true;
+      p.stam = Math.max(0, p.stam - 0.26*dt);
+      if(p.stam <= 0) p.tired = true;
+    } else if(p.tired) sp *= 0.85;
+    moveToward(p, bp.x, bp.z, sp, dt);
+    return;
+  }
+
+  // 守備時: マンマーク(近くの敵と自ゴールの間に立つ)で全員が動く
+  if(oppHasBall){
+    const oppList = p.team===0 ? team1 : team0;
+    let mark = null, md = 1e9;
+    oppList.forEach(o=>{
+      if(o === possession || o.gk || o.down > 0) return;
+      const d = o.pos.distanceTo(p.pos);
+      if(d < md){ md = d; mark = o; }
+    });
+    if(mark){
+      const gx2 = -p.dir * HALF_L;
+      const gv = new THREE.Vector3(gx2 - mark.pos.x, 0, -mark.pos.z).normalize();
+      const tx2 = THREE.MathUtils.clamp(mark.pos.x + gv.x*1.5, -HALF_L+1, HALF_L-1);
+      const tz2 = THREE.MathUtils.clamp(mark.pos.z + gv.z*1.5, -HALF_W+1, HALF_W-1);
+      moveToward(p, tx2, tz2, AI_SPEED*0.95, dt);
+      return;
+    }
+  }
+
+  let tx = p.home.x + bp.x*0.4 + (weHaveBall ? p.dir*7 : 0);
+  let tz = p.home.z + (bp.z - p.home.z)*0.35;
+  tx = THREE.MathUtils.clamp(tx, -HALF_L+1, HALF_L-1);
+  tz = THREE.MathUtils.clamp(tz, -HALF_W+1, HALF_W-1);
+  moveToward(p, tx, tz, AI_SPEED*0.85, dt);
+}
+
+/* ================= ユーザー操作 ================= */
+function userUpdate(dt){
+  // 守備時: ボールに一番近い味方へ自動でカーソルが移る
+  if(!(possession && possession.team === 0)){
+    let best = null, bd = 1e9;
+    team0.forEach(q=>{
+      if(q.gk || q.down > 0) return;
+      const d = q.pos.distanceTo(ball.mesh.position);
+      if(d < bd){ bd = d; best = q; }
+    });
+    if(best && best !== controlled){
+      const dc = controlled.pos.distanceTo(ball.mesh.position);
+      // ふらつき防止: 明確に近い/操作選手が行動不能のときだけ切替
+      if(controlled.down > 0 || controlled.gk || dc - bd > 1.0) controlled = best;
+    }
+  }
+  const p = controlled;
+
+  // 選手切替はいつでも可
+  if(keys['KeyI'] && switchCd<=0){
+    switchCd = 0.3;
+    const cands = team0.filter(q=>!q.gk && q!==p && q.down<=0)
+      .sort((a,b)=> a.pos.distanceTo(ball.mesh.position) - b.pos.distanceTo(ball.mesh.position));
+    if(cands[0]) controlled = cands[0];
+  }
+  // GKは自動制御(AIがパスを出す)。フィールドプレイヤーが持ったらカーソル移動
+  if(possession && possession.team===0 && possession!==controlled && !possession.gk){
+    controlled = possession;
+  }
+
+  if(p.down > 0 || p.slideT > 0) return;
+
+  let mx = 0, mz = 0;
+  if(keys['KeyW']||keys['ArrowUp']) mz -= 1;
+  if(keys['KeyS']||keys['ArrowDown']) mz += 1;
+  if(keys['KeyA']||keys['ArrowLeft']) mx -= 1;
+  if(keys['KeyD']||keys['ArrowRight']) mx += 1;
+  const wantSprint = keys['ShiftLeft']||keys['ShiftRight'];
+  const canSprint = p.stam > 0.05 && !p.tired;
+  let speed = (wantSprint && canSprint) ? SPRINT_SPEED : PLAYER_SPEED;
+  if(p.tired) speed *= 0.85; // ガス欠はちょっと遅い
+  if(charging || passCharging) speed *= 0.45; // チャージ中は鈍足
+  if(mx||mz){
+    if(wantSprint && canSprint){
+      p.sprinting = true;
+      p.stam = Math.max(0, p.stam - 0.26*dt);
+      if(p.stam <= 0) p.tired = true;
+    }
+    const d = Math.hypot(mx,mz);
+    p.vel.set(mx/d*speed, 0, mz/d*speed);
+    p.pos.x += p.vel.x*dt; p.pos.z += p.vel.z*dt;
+    p.angle = Math.atan2(p.vel.x, p.vel.z);
+  } else p.vel.set(0,0,0);
+
+  if(keys['KeyL']){ keys['KeyL']=false; startSlide(p); }
+}
+
+function passChargeUpdate(dt){
+  if(!passCharging) return;
+  if(possession !== controlled || controlled.down > 0){
+    passCharging = false; hideCharge(); return;
+  }
+  passCharge = Math.min(1, passCharge + dt/0.9);
+  const wrap = $('chargeWrap');
+  wrap.style.display = 'block';
+  wrap.classList.add('pass');
+  wrap.classList.remove('max');
+  $('chargeBar').style.width = (passCharge*100) + '%';
+  if(passCharge >= 1){
+    passCharging = false; hideCharge();
+    doPass(controlled, 1);
+  }
+}
+
+/* ================= チャージ更新 ================= */
+function chargeUpdate(dt){
+  if(!charging) return;
+  if(possession !== controlled || controlled.down > 0){
+    charging = false; hideCharge(); return;
+  }
+  charge = Math.min(1, charge + dt/1.3);
+  const wrap = $('chargeWrap');
+  wrap.style.display = 'block';
+  wrap.classList.remove('pass');
+  $('chargeBar').style.width = (charge*100) + '%';
+  wrap.classList.toggle('max', charge >= 0.5);
+  // MAXまで溜めるとボールが破裂する
+  if(charge >= 1){
+    charging = false; hideCharge();
+    ballExplosion(controlled);
+  }
+}
+
+/* ================= ボール物理・保持 ================= */
+function ballUpdate(dt){
+  const bp = ball.mesh.position;
+  ball.kickCd = Math.max(0, ball.kickCd - dt);
+
+  if(possession){
+    const p = possession;
+    const face = new THREE.Vector3(Math.sin(p.angle), 0, Math.cos(p.angle));
+    bp.copy(p.pos).add(face.multiplyScalar(0.85 + (ballScale-1)*0.35));
+    bp.y = BALL_R();
+    ball.vel.set(0,0,0);
+    ball.mesh.rotation.x += (p.vel.length())*dt*2;
+
+    // ドリブルインゴール
+    if(Math.abs(bp.x) > HALF_L && Math.abs(bp.z) < GOAL_W/2){
+      scoreGoal(bp.x > 0 ? 0 : 1);
+      return;
+    }
+
+    // 奪い合い
+    const oppList = p.team===0 ? team1 : team0;
+    for(const o of oppList){
+      if(o.down > 0) continue;
+      const d = o.pos.distanceTo(bp);
+      if(d < 0.9 && Math.random() < dt*2.2){
+        possession = null;
+        const dir = new THREE.Vector3(Math.random()-0.5, 0, Math.random()-0.5).normalize();
+        ball.vel.copy(dir.multiplyScalar(4));
+        ball.vel.y = 1.5;
+        ball.lastKicker = p; ball.kickCd = 0.25;
+        break;
+      }
+    }
+    return;
+  }
+
+  // 自由なボール
+  ball.vel.y -= 22*dt;
+  bp.addScaledVector(ball.vel, dt);
+  if(bp.y < BALL_R()){
+    bp.y = BALL_R();
+    if(ball.vel.y < -1) ball.vel.y = -ball.vel.y*0.45; else ball.vel.y = 0;
+    ball.vel.x *= 0.985; ball.vel.z *= 0.985;
+  }
+  const f = Math.pow(0.35, dt);
+  ball.vel.x *= f; ball.vel.z *= f;
+  ball.mesh.rotation.x += ball.vel.length()*dt*1.5;
+
+  // 炎ボール: 触れた選手を吹っ飛ばす
+  if(ball.fire){
+    const sp = ball.vel.length();
+    if(sp < 9){ setFire(false); }
+    else {
+      players.forEach(p=>{
+        if(p.down > 0 || p === ball.lastKicker) return;
+        if(p.pos.distanceTo(bp) < 0.9 + (ballScale-1)*0.3){
+          knockDown(p, 1.2);
+          commentary('burn');
+        }
+      });
+    }
+  }
+
+  // ゴール判定
+  if(Math.abs(bp.x) > HALF_L && Math.abs(bp.z) < GOAL_W/2 && bp.y < GOAL_H + (ballScale-1)*0.5){
+    scoreGoal(bp.x > 0 ? 0 : 1);
+    return;
+  }
+  // 壁バウンド
+  if(Math.abs(bp.z) > HALF_W - BALL_R()){
+    bp.z = Math.sign(bp.z)*(HALF_W - BALL_R());
+    ball.vel.z *= -0.65;
+  }
+  if(Math.abs(bp.x) > HALF_L - BALL_R() && Math.abs(bp.z) >= GOAL_W/2){
+    bp.x = Math.sign(bp.x)*(HALF_L - BALL_R());
+    ball.vel.x *= -0.65;
+  }
+  // 保持判定(炎ボール高速時は誰も取れない)
+  if(bp.y < 1.0 + (ballScale-1) && !(ball.fire && ball.vel.length() > 12)){
+    for(const p of players){
+      if(ball.kickCd > 0 && p === ball.lastKicker) continue;
+      if(p.down > 0 || p.slideT > 0) continue;
+      const d = p.pos.distanceTo(bp);
+      let r = ball.vel.length() > 12 ? CONTROL_R*0.6 : CONTROL_R;
+      r += (ballScale-1)*0.4;
+      if(d < r){
+        possession = p;
+        p.decideCd = p.gk ? 0.6 : 0.15;
+        if(p.gk) commentary('gk_catch');
+        break;
+      }
+    }
+  }
+}
+
+/* ================= イベント(荒れ度・でかボール) ================= */
+function eventsUpdate(dt){
+  // 荒れ度: スライディング乱発で上昇、時間で沈静化
+  roughness = Math.max(0, roughness - dt*0.12);
+  throwCd = Math.max(0, throwCd - dt);
+  if(roughness >= 4 && throwCd <= 0){
+    crowdThrow();
+    throwCd = 8;
+    roughness = 1.5;
+  }
+  projectilesUpdate(dt);
+  // でかボールタイム
+  if(bigLeft > 0){
+    bigLeft -= dt;
+    if(bigLeft <= 0){
+      ballScale = 1;
+      ball.mesh.scale.setScalar(1);
+      commentary('big_end', true);
+    }
+  } else {
+    bigTimer -= dt;
+    if(bigTimer <= 0){
+      bigLeft = 9;
+      ballScale = 2.6;
+      ball.mesh.scale.setScalar(ballScale);
+      bigTimer = 40 + Math.random()*20;
+      showMsg('でかボールタイム！', 1.6);
+      commentary('big', true);
+      sfx(100, 0.5, 'sine', 0.2);
+    }
+  }
+}
+
+/* ================= カメラ ================= */
+const camTarget = new THREE.Vector3();
+function cameraUpdate(dt){
+  const bp = ball.mesh.position;
+  const tx = THREE.MathUtils.clamp(bp.x*0.85, -22, 22);
+  const desired = new THREE.Vector3(tx, 19, bp.z*0.3 + 30);
+  camera.position.lerp(desired, 1 - Math.pow(0.02, dt));
+  camTarget.lerp(new THREE.Vector3(tx*0.9, 0, bp.z*0.5), 1 - Math.pow(0.02, dt));
+  // 爆発時のカメラシェイク(コート崩壊感)
+  if(shakeT > 0){
+    camera.position.x += (Math.random()-0.5)*shakeT*1.6;
+    camera.position.y += (Math.random()-0.5)*shakeT*1.6;
+    camera.position.z += (Math.random()-0.5)*shakeT*1.6;
+  }
+  camera.lookAt(camTarget);
+}
+
+/* ================= メインループ ================= */
+let last = performance.now();
+function loop(now){
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - last)/1000, 0.05);
+  last = now;
+  switchCd = Math.max(0, switchCd - dt);
+  commentaryCd = Math.max(0, commentaryCd - dt);
+
+  if(state === 'play'){
+    if(!suddenDeath){
+      timeLeft -= dt;
+      if(timeLeft <= 0){
+        timeLeft = 0;
+        if(score[0] === score[1]){
+          // 同点 → サドンデス延長(先制ゴールで決着)
+          suddenDeath = true;
+          showMsg('⚡ サドンデス！先制ゴールで勝利', 2.2);
+          sfxWhistle();
+        } else {
+          endMatch();
+        }
+      }
+    }
+    updateHUD();
+
+    players.forEach(p=>{
+      p.down = Math.max(0, p.down - dt);
+      p.slideCd = Math.max(0, p.slideCd - dt);
+      p.sprinting = false; // 各updateで走った者だけtrueに戻る
+      slideUpdate(p, dt);
+    });
+    players.forEach(p=>{
+      if(p === controlled) return;
+      if(netRole === 'host' && p === remote.controlled) return; // ゲスト操作枠
+      if(p.down > 0 || p.slideT > 0) return;
+      aiUpdate(p, dt);
+    });
+    userUpdate(dt);
+    chargeUpdate(dt);
+    passChargeUpdate(dt);
+    if(netRole === 'host'){
+      remoteUpdate(dt);
+      remoteChargeUpdate(dt);
+    }
+    eventsUpdate(dt);
+    ballUpdate(dt);
+
+    players.forEach(p=>{
+      p.pos.x = THREE.MathUtils.clamp(p.pos.x, -HALF_L+0.4, HALF_L-0.4);
+      p.pos.z = THREE.MathUtils.clamp(p.pos.z, -HALF_W+0.4, HALF_W-0.4);
+      // スタミナ回復(全員平等: 止まっていると速く回復)
+      if(!p.sprinting){
+        p.stam = Math.min(1, p.stam + (p.vel.length() < 0.5 ? 0.20 : 0.11)*dt);
+        if(p.tired && p.stam > 0.35) p.tired = false;
+      }
+    });
+    for(let i=0;i<players.length;i++)for(let j=i+1;j<players.length;j++){
+      const a=players[i], b=players[j];
+      if(a.down>0 || b.down>0) continue;
+      const dx=b.pos.x-a.pos.x, dz=b.pos.z-a.pos.z;
+      const d=Math.hypot(dx,dz);
+      if(d<0.75 && d>0.001){
+        const push=(0.75-d)/2, nx=dx/d, nz=dz/d;
+        a.pos.x-=nx*push; a.pos.z-=nz*push;
+        b.pos.x+=nx*push; b.pos.z+=nz*push;
+      }
+    }
+  } else if(state === 'explode'){
+    stateTimer -= dt;
+    players.forEach(p=>{ p.down = Math.max(0, p.down - dt); });
+    if(stateTimer <= 0){
+      resetToGK(window._explodeTeam === 0 ? 1 : 0);
+      state = 'play';
+    }
+  } else if(state === 'goalpause' || state === 'kickoff'){
+    stateTimer -= dt;
+    if(state==='goalpause' && stateTimer <= 0){
+      resetPositions(window._kickTeam ?? 1);
+      state = 'kickoff'; stateTimer = 0.8;
+      showMsg('キックオフ', 0.8);
+    } else if(state==='kickoff' && stateTimer <= 0){
+      state = 'play';
+    }
+  }
+
+  /* --- ネット同期 --- */
+  if(netRole === 'guest') guestFrame(dt);
+  if(netRole === 'host'){
+    netSendAcc += dt;
+    if(netSendAcc > 0.05){ netSendAcc = 0; sendSnapshot(); }
+  }
+
+  /* --- メッシュ反映・アニメーション --- */
+  players.forEach(p=>{
+    p.mesh.position.set(p.pos.x, 0, p.pos.z);
+    p.mesh.rotation.y = p.angle;
+    // 転倒/スライディングの傾き
+    let tt = 0;
+    if(p.down > 0) tt = -Math.PI/2;
+    else if(p.slideT > 0) tt = -1.15;
+    p.tilt += (tt - p.tilt) * Math.min(1, dt*9);
+    p.mesh.rotation.x = p.tilt;
+    // 走りモーション(腕脚スイング)
+    const moving = p.vel.length() > 0.5 && p.down <= 0 && p.slideT <= 0;
+    if(moving) p.runPhase += p.vel.length()*dt*2.4;
+    const sw = moving ? Math.sin(p.runPhase)*0.9 : 0;
+    p.parts.lArm.rotation.x = -sw;
+    p.parts.rArm.rotation.x = sw;
+    p.parts.lLeg.rotation.x = sw;
+    p.parts.rLeg.rotation.x = -sw;
+    if(p.slideT > 0){
+      p.parts.lLeg.rotation.x = -1.3;
+      p.parts.rLeg.rotation.x = 0.4;
+      p.parts.lArm.rotation.x = 1.0;
+      p.parts.rArm.rotation.x = -0.6;
+    }
+    if(p.down > 0){
+      p.parts.lArm.rotation.x = -1.4;
+      p.parts.rArm.rotation.x = -1.4;
+    }
+    if(moving) p.mesh.position.y = Math.abs(Math.sin(p.runPhase))*0.05;
+  });
+  // 炎ボールの揺らめき
+  if(ball.fire){
+    fireLight.intensity = 1.8 + Math.sin(now*0.03)*0.8;
+    const s = ballScale * (1 + Math.sin(now*0.04)*0.06);
+    ball.mesh.scale.setScalar(s);
+  }
+  marker.position.set(controlled.pos.x, 0.03, controlled.pos.z);
+  arrow.position.set(controlled.pos.x, 2.5 + Math.sin(now*0.005)*0.1, controlled.pos.z);
+  $('stamBar').style.width = (controlled.stam*100) + '%';
+  $('stamWrap').classList.toggle('tired', controlled.tired);
+  fxUpdate(dt);
+  cameraUpdate(dt);
+  renderer.render(scene, camera);
+}
+
+/* ================= オンライン対戦 (PeerJS / WebRTC) ================= */
+let netRole = null;   // null=一人用 | 'host' | 'guest'
+let peer = null, conn = null;
+let netSendAcc = 0, keySendAcc = 0;
+let guestCharge = 0, endShown = false;
+const ballTarget = new THREE.Vector3(0, 0.32, 0);
+const remote = { keys:{}, prev:{}, controlled:null, charging:false, charge:0, passCharging:false, passCharge:0 };
+let guestChargeIsPass = false;
+
+function netSend(m){ if(conn && conn.open) conn.send(m); }
+function lerpAngle(a, b, t){
+  let d = b - a;
+  while(d > Math.PI) d -= Math.PI*2;
+  while(d < -Math.PI) d += Math.PI*2;
+  return a + d*t;
+}
+function netStatus(t){ $('netStatus').textContent = t; }
+function setNetLabels(){
+  const names = document.querySelectorAll('#scoreboard .teamname');
+  if(netRole === 'host'){ names[0].textContent = 'YOU'; names[1].textContent = 'FRIEND'; }
+  else if(netRole === 'guest'){ names[0].textContent = 'FRIEND'; names[1].textContent = 'YOU'; }
+}
+function roomCode(){
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let s = '';
+  for(let i=0;i<5;i++) s += chars[Math.floor(Math.random()*chars.length)];
+  return s;
+}
+
+function hostRoom(){
+  if(peer) return;
+  const code = roomCode();
+  netStatus('部屋を準備中…');
+  peer = new Peer('sstrike-' + code);
+  peer.on('open', ()=> netStatus('部屋コード:【 ' + code + ' 】友達に伝えて待とう'));
+  peer.on('error', e=>{ netStatus('エラー: ' + e.type + ' (ページを再読み込みして再試行)'); });
+  peer.on('connection', c=>{
+    conn = c;
+    conn.on('open', ()=>{
+      netRole = 'host';
+      remote.controlled = team1[4];
+      setNetLabels();
+      $('start').style.display = 'none';
+      netSend({t:'ev', kind:'start'});
+      fullReset();
+    });
+    conn.on('data', onHostData);
+    conn.on('close', ()=>{ alert('通信が切断されました'); location.reload(); });
+  });
+}
+
+function joinRoom(){
+  if(peer) return;
+  const code = ($('joinCode').value || '').trim().toUpperCase();
+  if(code.length < 4){ netStatus('部屋コードを入力してね'); return; }
+  netStatus('接続中…');
+  peer = new Peer();
+  peer.on('error', e=>{ netStatus('エラー: ' + e.type + ' (コードを確認して再読み込み)'); peer = null; });
+  peer.on('open', ()=>{
+    conn = peer.connect('sstrike-' + code, {reliable:true});
+    conn.on('open', ()=>{
+      netRole = 'guest';
+      state = 'netguest';
+      setNetLabels();
+      netStatus('接続成功！ホストの開始を待っています…');
+    });
+    conn.on('data', onGuestData);
+    conn.on('close', ()=>{ alert('通信が切断されました'); location.reload(); });
+  });
+}
+
+function onHostData(m){
+  if(m.t === 'k') remote.keys = m.k;
+}
+
+function onGuestData(m){
+  if(m.t === 's'){ applySnapshot(m); return; }
+  if(m.t === 'com'){ displayCommentary(m.text); return; }
+  if(m.t === 'msg'){ showMsg(m.text, m.dur); return; }
+  if(m.t === 'ev'){
+    if(m.kind === 'start'){ $('start').style.display = 'none'; sfxWhistle(); }
+    else if(m.kind === 'goal') sfxGoal();
+    else if(m.kind === 'explode') guestExplosionVisual(m.x, m.z);
+    else if(m.kind === 'boo') crowdThrow();
+    else if(m.kind === 'restart'){
+      $('overlay').style.display = 'none';
+      endShown = false;
+      sfxWhistle();
+    }
+  }
+}
+
+function applySnapshot(m){
+  m.pl.forEach((a, i)=>{
+    const p = players[i];
+    if(!p.netTarget) p.netTarget = new THREE.Vector3();
+    p.netTarget.set(a[0], 0, a[1]);
+    p.netAngle = a[2];
+    p.vel.set(a[3], 0, a[4]);
+    p.down = a[5]; p.slideT = a[6];
+  });
+  ballTarget.set(m.b[0], m.b[1], m.b[2]);
+  if(m.b[3] !== ballScale){ ballScale = m.b[3]; ball.mesh.scale.setScalar(ballScale); }
+  const f = !!m.b[4];
+  if(f !== ball.fire) setFire(f);
+  ball.mesh.visible = !!m.b[5];
+  score = m.sc; timeLeft = m.tl;
+  suddenDeath = !!m.sd;
+  updateHUD();
+  controlled = players[5 + m.c1];
+  guestCharge = m.ch;
+  guestChargeIsPass = !!m.chP;
+  controlled.stam = m.gs !== undefined ? m.gs : 1;
+  controlled.tired = !!m.gt;
+  if(m.st === 'end' && !endShown){
+    endShown = true;
+    const [a, b] = score;
+    $('resultTitle').textContent = b > a ? '🏆 勝利！' : b < a ? '敗北…' : '引き分け';
+    $('resultScore').textContent = `FRIEND ${a} - ${b} YOU`;
+    $('restartBtn').textContent = 'ホストの「もう一度」待ち…';
+    $('overlay').style.display = 'flex';
+    sfxWhistle();
+  }
+}
+
+function sendSnapshot(){
+  const pl = players.map(p=> [
+    +p.pos.x.toFixed(2), +p.pos.z.toFixed(2), +p.angle.toFixed(2),
+    +p.vel.x.toFixed(1), +p.vel.z.toFixed(1),
+    +p.down.toFixed(2), +p.slideT.toFixed(2)
+  ]);
+  netSend({t:'s', pl,
+    b:[+ball.mesh.position.x.toFixed(2), +ball.mesh.position.y.toFixed(2), +ball.mesh.position.z.toFixed(2),
+       ballScale, ball.fire?1:0, ball.mesh.visible?1:0],
+    sc: score, tl: +timeLeft.toFixed(1), st: state,
+    sd: suddenDeath ? 1 : 0,
+    c1: remote.controlled ? remote.controlled.idx : 4,
+    ch: remote.charging ? remote.charge : (remote.passCharging ? remote.passCharge : 0),
+    chP: remote.passCharging ? 1 : 0,
+    gs: remote.controlled ? +remote.controlled.stam.toFixed(2) : 1,
+    gt: remote.controlled && remote.controlled.tired ? 1 : 0
+  });
+}
+
+/* ホスト側: ゲスト(赤チーム)の操作を適用 */
+function remoteUpdate(dt){
+  const rk = remote.keys || {};
+  const pv = remote.prev || {};
+  // 守備時オートカーソル(ゲスト側)
+  if(!(possession && possession.team === 1)){
+    let best = null, bd = 1e9;
+    team1.forEach(q=>{
+      if(q.gk || q.down > 0) return;
+      const d = q.pos.distanceTo(ball.mesh.position);
+      if(d < bd){ bd = d; best = q; }
+    });
+    if(best && best !== remote.controlled){
+      const dc = remote.controlled.pos.distanceTo(ball.mesh.position);
+      if(remote.controlled.down > 0 || remote.controlled.gk || dc - bd > 1.0) remote.controlled = best;
+    }
+  }
+  if(possession && possession.team === 1 && possession !== remote.controlled && !possession.gk){
+    remote.controlled = possession; // GKは自動制御
+  }
+  if(rk.sw && !pv.sw){
+    const cands = team1.filter(q=>!q.gk && q!==remote.controlled && q.down<=0)
+      .sort((a,b)=> a.pos.distanceTo(ball.mesh.position) - b.pos.distanceTo(ball.mesh.position));
+    if(cands[0]) remote.controlled = cands[0];
+  }
+  const cur = remote.controlled;
+  if(cur.down <= 0 && cur.slideT <= 0){
+    let mx = 0, mz = 0;
+    if(rk.u) mz -= 1;
+    if(rk.d) mz += 1;
+    if(rk.l) mx -= 1;
+    if(rk.r) mx += 1;
+    const canSprint = cur.stam > 0.05 && !cur.tired;
+    let speed = (rk.sp && canSprint) ? SPRINT_SPEED : PLAYER_SPEED;
+    if(cur.tired) speed *= 0.85;
+    if(remote.charging || remote.passCharging) speed *= 0.45;
+    if(mx || mz){
+      if(rk.sp && canSprint){
+        cur.sprinting = true;
+        cur.stam = Math.max(0, cur.stam - 0.26*dt);
+        if(cur.stam <= 0) cur.tired = true;
+      }
+      const dd = Math.hypot(mx, mz);
+      cur.vel.set(mx/dd*speed, 0, mz/dd*speed);
+      cur.pos.x += cur.vel.x*dt; cur.pos.z += cur.vel.z*dt;
+      cur.angle = Math.atan2(cur.vel.x, cur.vel.z);
+    } else cur.vel.set(0,0,0);
+    if(rk.ps && !pv.ps && possession === cur && !remote.charging){
+      remote.passCharging = true; remote.passCharge = 0;
+    }
+    if(rk.sl && !pv.sl) startSlide(cur);
+    if(rk.sh && !pv.sh && possession === cur && !remote.passCharging){ remote.charging = true; remote.charge = 0; }
+  }
+  if(!rk.ps && pv.ps && remote.passCharging){
+    remote.passCharging = false;
+    if(possession === remote.controlled){
+      doPass(remote.controlled, remote.passCharge >= 0.35 ? remote.passCharge : 0);
+    }
+  }
+  if(!rk.sh && pv.sh && remote.charging){
+    remote.charging = false;
+    if(possession === remote.controlled) shootCharged(remote.controlled, remote.charge);
+  }
+  remote.prev = {u:rk.u, d:rk.d, l:rk.l, r:rk.r, sp:rk.sp, ps:rk.ps, sh:rk.sh, sl:rk.sl, sw:rk.sw};
+}
+function remoteChargeUpdate(dt){
+  if(remote.charging){
+    if(possession !== remote.controlled || remote.controlled.down > 0){ remote.charging = false; }
+    else {
+      remote.charge = Math.min(1, remote.charge + dt/1.3);
+      if(remote.charge >= 1){
+        remote.charging = false;
+        ballExplosion(remote.controlled);
+      }
+    }
+  }
+  if(remote.passCharging){
+    if(possession !== remote.controlled || remote.controlled.down > 0){ remote.passCharging = false; }
+    else {
+      remote.passCharge = Math.min(1, remote.passCharge + dt/0.9);
+      if(remote.passCharge >= 1){
+        remote.passCharging = false;
+        doPass(remote.controlled, 1);
+      }
+    }
+  }
+}
+
+/* ゲスト側: 補間・入力送信・演出 */
+function guestExplosionVisual(x, z){
+  shakeT = 1.6; shockT = 0.01;
+  shockwave.position.set(x, 0.05, z);
+  shockwave.scale.setScalar(1);
+  sfx(50, 0.8, 'sawtooth', 0.3);
+  sfx(35, 1.0, 'square', 0.25);
+  for(let i=0;i<28;i++){
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.13, 0.13),
+      new THREE.MeshLambertMaterial({color: Math.random()<0.5 ? 0xffffff : 0x222222}));
+    m.position.set(x, 0.4, z);
+    scene.add(m);
+    const a = Math.random()*Math.PI*2, e = Math.random()*Math.PI/2;
+    const s = 6 + Math.random()*10;
+    explosionParts.push({
+      mesh: m,
+      vel: new THREE.Vector3(Math.cos(a)*Math.cos(e)*s, Math.sin(e)*s + 3, Math.sin(a)*Math.cos(e)*s),
+      life: 1.9, spin: 3 + Math.random()*10
+    });
+  }
+  $('flash').style.opacity = 0.9;
+  setTimeout(()=> $('flash').style.opacity = 0, 130);
+}
+
+function guestFrame(dt){
+  players.forEach(p=>{
+    if(p.netTarget) p.pos.lerp(p.netTarget, Math.min(1, dt*12));
+    if(p.netAngle !== undefined) p.angle = lerpAngle(p.angle, p.netAngle, Math.min(1, dt*14));
+  });
+  ball.mesh.position.lerp(ballTarget, Math.min(1, dt*14));
+  projectilesUpdate(dt);
+  keySendAcc += dt;
+  if(keySendAcc > 0.033){
+    keySendAcc = 0;
+    netSend({t:'k', k:{
+      u: !!(keys['KeyW']||keys['ArrowUp']),
+      d: !!(keys['KeyS']||keys['ArrowDown']),
+      l: !!(keys['KeyA']||keys['ArrowLeft']),
+      r: !!(keys['KeyD']||keys['ArrowRight']),
+      sp: !!(keys['ShiftLeft']||keys['ShiftRight']),
+      ps: !!keys['KeyJ'], sh: !!keys['KeyK'], sl: !!keys['KeyL'], sw: !!keys['KeyI']
+    }});
+  }
+  if(guestCharge > 0){
+    $('chargeWrap').style.display = 'block';
+    $('chargeBar').style.width = (guestCharge*100) + '%';
+    $('chargeWrap').classList.toggle('pass', guestChargeIsPass);
+    $('chargeWrap').classList.toggle('max', !guestChargeIsPass && guestCharge >= 0.5);
+  } else hideCharge();
+}
+
+/* ================= 開始/リスタート ================= */
+$('startBtn').addEventListener('click', ()=>{
+  $('start').style.display = 'none';
+  fullReset();
+});
+$('restartBtn').addEventListener('click', ()=>{
+  if(netRole === 'guest') return; // ゲストはホスト待ち
+  $('overlay').style.display = 'none';
+  fullReset();
+});
+$('hostBtn').addEventListener('click', hostRoom);
+$('joinBtn').addEventListener('click', joinRoom);
+
+resetPositions(0);
+updateHUD();
+cameraUpdate(0.1);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
