@@ -93,7 +93,10 @@
 <div id="overlay">
   <h1 id="resultTitle">試合終了</h1>
   <h2 id="resultScore"></h2>
-  <button id="restartBtn">もう一度プレイ</button>
+  <div style="display:flex;gap:14px;flex-wrap:wrap;justify-content:center">
+    <button id="restartBtn">もう一度プレイ</button>
+    <button id="homeBtn" style="background:linear-gradient(180deg,#7f8c9b,#5a6773)">ホームに戻る</button>
+  </div>
 </div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -840,13 +843,43 @@ function aiUpdate(p, dt){
 
   if(p.gk){
     const gx = -p.dir * (HALF_L - 1.6);
-    const tz = THREE.MathUtils.clamp(bp.z * 0.55, -GOAL_W/2+0.4, GOAL_W/2-0.4);
-    const ballNear = Math.abs(bp.x - (-p.dir*HALF_L)) < 8 && Math.abs(bp.z) < 8;
-    if(ballNear && !possession && p.pos.distanceTo(bp) < 6){
-      moveToward(p, bp.x, bp.z, GK_SPEED, dt);
-    } else {
-      moveToward(p, gx, tz, GK_SPEED, dt);
+    const goalX = -p.dir * HALF_L;
+    // 自ゴール方向へ向かうボールか(弱いシュート・こぼれ球も拾えるよう広めに判定)
+    const toGoal = p.dir > 0 ? ball.vel.x < -3 : ball.vel.x > 3;
+    const oppBall = possession && possession.team !== p.team;
+
+    // --- シュート/ルーズボール察知: コースを予測して先回りで守る(弱いシュートも対象) ---
+    const shot = toGoal && !oppBall && Math.abs(bp.x - goalX) < 30 && ball.vel.length() > 3.5;
+    if(shot){
+      const t = (gx - bp.x) / ball.vel.x;
+      if(t > 0 && t < 3.2){
+        let predZ = bp.z + ball.vel.z * t;
+        predZ = THREE.MathUtils.clamp(predZ, -GOAL_W/2 - 0.8, GOAL_W/2 + 0.8);
+        moveToward(p, gx, predZ, GK_SPEED*2.6, dt); // 予測到達点へ最速で入る
+        return;
+      }
     }
+
+    // --- 1対1: 相手のドリブル侵入 or 近くのルーズボールには飛び出して潰す ---
+    const threatX = oppBall ? possession.pos.x : bp.x;
+    const threatZ = oppBall ? possession.pos.z : bp.z;
+    const chargeable = (oppBall && Math.abs(threatX - goalX) < 14 && Math.abs(threatZ) < 10)
+                    || (!possession && Math.abs(bp.x - goalX) < 11 && Math.abs(bp.z) < 10);
+    if(chargeable){
+      // ボールへ直接詰めてキャッチ/クリアを狙う(同時にシュート角度も消す)
+      moveToward(p, bp.x, bp.z, GK_SPEED*1.7, dt);
+      if(possession === p){ p.decideCd -= dt; if(p.decideCd <= 0){ doPass(p); p.decideCd = 0.5; } }
+      return;
+    }
+
+    // --- 通常時: 常にボールとゴールの間(シュートコース上)に立ってコースを消す ---
+    const distBallGoal = Math.abs(bp.x - goalX);
+    const outStep = THREE.MathUtils.clamp((16 - distBallGoal) * 0.22, 0.2, 3.4); // ボールが近いほど前へ
+    const posX = gx + p.dir * outStep;
+    const frac = (posX - goalX) / ((bp.x - goalX) || (p.dir * 0.001));
+    const posZ = THREE.MathUtils.clamp(bp.z * frac, -GOAL_W/2 + 0.3, GOAL_W/2 - 0.3);
+    moveToward(p, posX, posZ, GK_SPEED*1.5, dt);
+
     if(possession === p){
       p.decideCd -= dt;
       if(p.decideCd <= 0){ doPass(p); p.decideCd = 0.5; }
@@ -1103,14 +1136,23 @@ function ballUpdate(dt){
     ball.vel.x *= -0.65;
   }
   // 保持判定(炎ボール高速時は誰も取れない)
-  if(bp.y < 1.0 + (ballScale-1) && !(ball.fire && ball.vel.length() > 12)){
+  if(!(ball.fire && ball.vel.length() > 12)){
     for(const p of players){
       if(ball.kickCd > 0 && p === ball.lastKicker) continue;
       if(p.down > 0 || p.slideT > 0) continue;
-      const d = p.pos.distanceTo(bp);
+      const hd = Math.hypot(p.pos.x - bp.x, p.pos.z - bp.z);
       let r = ball.vel.length() > 12 ? CONTROL_R*0.6 : CONTROL_R;
       r += (ballScale-1)*0.4;
-      if(d < r){
+      let hCap = 1.0 + (ballScale-1);
+      if(p.gk){
+        // ペナルティエリア内のGKは手が使える: 捕球範囲も届く高さも大幅UP(クロスバー際の高いシュートも掴む)
+        const inBox = Math.abs(p.pos.x) > HALF_L - 14 && Math.abs(p.pos.z) < 11;
+        if(inBox){
+          r = (ball.vel.length() > 12 ? CONTROL_R*1.4 : CONTROL_R*1.9) + (ballScale-1)*0.4;
+          hCap = GOAL_H + 0.2;
+        }
+      }
+      if(hd < r && bp.y < hCap){
         possession = p;
         p.decideCd = p.gk ? 0.6 : 0.15;
         if(p.gk) commentary('gk_catch');
@@ -1337,8 +1379,14 @@ function roomCode(){
   return s;
 }
 
+function resetNet(){
+  // 未接続の状態でホスト⇄参加を切り替えられるように、既存のPeer/接続を破棄する
+  if(conn){ try{ conn.close(); }catch(e){} conn = null; }
+  if(peer){ try{ peer.destroy(); }catch(e){} peer = null; }
+  netRole = null;
+}
 function hostRoom(){
-  if(peer) return;
+  resetNet();
   const code = roomCode();
   netStatus('部屋を準備中…');
   peer = new Peer('sstrike-' + code);
@@ -1360,9 +1408,9 @@ function hostRoom(){
 }
 
 function joinRoom(){
-  if(peer) return;
   const code = ($('joinCode').value || '').trim().toUpperCase();
   if(code.length < 4){ netStatus('部屋コードを入力してね'); return; }
+  resetNet(); // 自分がホストしようとしていた場合でも参加できるように破棄
   netStatus('接続中…');
   peer = new Peer();
   peer.on('error', e=>{ netStatus('エラー: ' + e.type + ' (コードを確認して再読み込み)'); peer = null; });
@@ -1601,6 +1649,26 @@ $('restartBtn').addEventListener('click', ()=>{
   $('overlay').style.display = 'none';
   fullReset();
 });
+function goHome(){
+  // 初めの画面(タイトル)へ戻す。CDN再取得を避けるためリロードせずソフトリセット
+  resetNet();
+  charging = false; passCharging = false; hideCharge();
+  endShown = false;
+  score = [0,0]; timeLeft = MATCH_TIME; suddenDeath = false;
+  clearProjectiles();
+  roughness = 0; throwCd = 0;
+  bigTimer = 30 + Math.random()*20; bigLeft = 0;
+  ballScale = 1; ball.mesh.scale.setScalar(1);
+  possession = null;
+  resetPositions(0);
+  updateHUD();
+  state = 'start';
+  $('overlay').style.display = 'none';
+  $('netStatus').textContent = '';
+  $('restartBtn').textContent = 'もう一度プレイ';
+  $('start').style.display = 'flex';
+}
+$('homeBtn').addEventListener('click', goHome);
 $('hostBtn').addEventListener('click', hostRoom);
 $('joinBtn').addEventListener('click', joinRoom);
 
